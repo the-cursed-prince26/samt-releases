@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { assembleRecitation } from "./recitation-upload.mjs";
 
 export const REPOSITORY = "the-cursed-prince26/samt-releases";
 export const CONTEXT = "samt/release-upload";
@@ -103,6 +104,21 @@ export async function assembleUpload({ client, payload, repository }) {
     const session = JSON.parse(raw.toString("utf8"));
     const draft = await client.request("GET", `/releases/${id}`);
     assert(String(draft.id) === id, "Release ID changed");
+    if (session.kind === "recitation") {
+      await assembleRecitation({
+        client,
+        session,
+        draft,
+        tree,
+        commit,
+        ref,
+        id,
+        directory,
+      });
+      await status("success", "Recitation assets uploaded and verified");
+      return;
+    }
+    assert(session.kind === undefined, "Unknown upload kind");
     assert(
       draft.draft && !draft.published_at && !draft.prerelease,
       "Release must remain a draft",
