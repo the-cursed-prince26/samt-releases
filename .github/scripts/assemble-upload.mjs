@@ -149,7 +149,7 @@ export async function assembleUpload({ client, payload, repository }) {
     assert(
       Array.isArray(preview.packages) &&
         preview.packages.length >= 1 &&
-        preview.packages.length <= 2 &&
+        preview.packages.length <= 3 &&
         Array.isArray(session.packages) &&
         session.packages.length === preview.packages.length,
       "Invalid package count",
@@ -159,8 +159,14 @@ export async function assembleUpload({ client, payload, repository }) {
         preview.packages.length,
       "Duplicate package platform",
     );
-    for (const platform of ["android", "ios"]) {
+    for (const platform of ["android", "ios", "windows"]) {
       const policy = preview.manifest?.[platform];
+      if (
+        platform === "windows" &&
+        policy === undefined &&
+        !preview.packages.some((p) => p.platform === "windows")
+      )
+        continue;
       assert(
         policy &&
           Number.isSafeInteger(policy.latest_build) &&
@@ -180,7 +186,9 @@ export async function assembleUpload({ client, payload, repository }) {
             pkg.build === policy.latest_build &&
             pkg.filename
               .toLowerCase()
-              .endsWith(platform === "android" ? ".apk" : ".ipa") &&
+              .endsWith(
+                { android: ".apk", ios: ".ipa", windows: ".exe" }[platform],
+              ) &&
             policy.update_url ===
               `${base}/download/${encodeURIComponent(preview.tag)}/${encodeURIComponent(pkg.filename)}`,
           "Manifest does not target the approved package",
@@ -224,14 +232,16 @@ export async function assembleUpload({ client, payload, repository }) {
             matches?.length === 1 &&
             matches[0].name
               .toLowerCase()
-              .endsWith(platform === "android" ? ".apk" : ".ipa"),
+              .endsWith(
+                { android: ".apk", ios: ".ipa", windows: ".exe" }[platform],
+              ),
           "Unchanged platform asset is unavailable",
         );
       }
     }
     assert(
       preview.packages.every((pkg) =>
-        ["android", "ios"].includes(pkg.platform),
+        ["android", "ios", "windows"].includes(pkg.platform),
       ),
       "Invalid platform",
     );
@@ -242,7 +252,7 @@ export async function assembleUpload({ client, payload, repository }) {
         expected = preview.packages[index];
       assert(
         pkg.filename === expected.filename &&
-          /^[A-Za-z0-9._-]+\.(apk|ipa)$/i.test(pkg.filename) &&
+          /^[A-Za-z0-9._-]+\.(apk|ipa|exe)$/i.test(pkg.filename) &&
           pkg.size === expected.size &&
           Number.isSafeInteger(pkg.size) &&
           pkg.size > 0 &&
@@ -439,7 +449,7 @@ export async function probePublicRelease(
   );
   for (const pkg of preview.packages) {
     assert(
-      /^[A-Za-z0-9._-]+\.(apk|ipa)$/i.test(pkg.filename),
+      /^[A-Za-z0-9._-]+\.(apk|ipa|exe)$/i.test(pkg.filename),
       "Invalid package filename",
     );
     const url = `${base}/download/${encodeURIComponent(preview.tag)}/${encodeURIComponent(pkg.filename)}`;
