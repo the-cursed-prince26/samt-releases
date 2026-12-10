@@ -474,13 +474,17 @@ export async function probePublicRelease(
         "Public package range is unavailable or has the wrong size",
       );
       const prefix = new Uint8Array(await download.arrayBuffer());
+      const validSignature =
+        pkg.platform === "windows"
+          ? prefix.length === 4 && prefix[0] === 0x4d && prefix[1] === 0x5a
+          : prefix.length === 4 &&
+            prefix[0] === 0x50 &&
+            prefix[1] === 0x4b &&
+            prefix[2] === 3 &&
+            prefix[3] === 4;
       assert(
-        prefix.length === 4 &&
-          prefix[0] === 0x50 &&
-          prefix[1] === 0x4b &&
-          prefix[2] === 3 &&
-          prefix[3] === 4,
-        "Public package is not a ZIP archive",
+        validSignature,
+        "Public package signature does not match its platform",
       );
     } finally {
       if (download.body && !download.bodyUsed) await download.body.cancel();
